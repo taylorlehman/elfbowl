@@ -182,9 +182,9 @@
       };
     }
 
-    // High strike likelihood when tapping while center/top cones are lit
+    // Balanced strike likelihood when tapping while center/top cones are lit
     if (all10Standing && inSweetSpot) {
-      var strikeChance = lockedCone === 7 ? 0.85 : 0.75;
+      var strikeChance = lockedCone === 7 ? 0.45 : 0.25;
       if (rng() < strikeChance) {
         return {
           knockedIds: standingPins.map(function (p) { return p.id; }),
@@ -206,7 +206,7 @@
     }
 
     // Chain-scatter through rows 1 -> 4
-    var chainProb = inSweetSpot ? 0.78 : 0.65;
+    var chainProb = inSweetSpot ? 0.68 : 0.65;
     var byRow = { 1: [], 2: [], 3: [], 4: [] };
     for (var r = 0; r < standingPins.length; r++) {
       byRow[standingPins[r].row].push(standingPins[r]);
@@ -228,7 +228,7 @@
     }
 
     // Lateral splash within back row if center pins fell heavily
-    var splashProb = inSweetSpot ? 0.50 : 0.35;
+    var splashProb = inSweetSpot ? 0.38 : 0.35;
     var row4 = byRow[4];
     for (var b = 0; b < row4.length; b++) {
       if (hitMap[row4[b].id]) {

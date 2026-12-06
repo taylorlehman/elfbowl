@@ -768,7 +768,10 @@ runTest('Full state machine transitions, 15+1 cones, 7-10 split sweep, cheats, g
   // Toggle Ctrl+X off before testing Reindeer & Frog
   sb.dispatchKey('x', { ctrlKey: true, code: 'KeyX' });
 
-  // Ctrl+D: Reindeer KO
+  // Ctrl+D: Reindeer KO (clear random wildlife hazards first so shot stays deterministic)
+  st.world.rabbit.active = false;
+  st.world.frog.active = false;
+  st.world.poopDecal.active = false;
   sb.dispatchKey('d', { ctrlKey: true, code: 'KeyD' });
   stepGame(sb, 5.5, 0.05, visitedPhases, visitedScreens);
   waitForAiming();
@@ -921,9 +924,12 @@ runTest('Polish fixes: front cone center+/-1 highlight, one-hit poop, zero brand
     }
     return strikes / trials;
   }
-  assert(countStrikes(7) >= 0.75, 'Expected >= 75% strike rate at cone 7');
-  assert(countStrikes(6) >= 0.65, 'Expected >= 65% strike rate at cone 6');
-  assert(countStrikes(8) >= 0.65, 'Expected >= 65% strike rate at cone 8');
+  const rate7 = countStrikes(7);
+  const rate6 = countStrikes(6);
+  const rate8 = countStrikes(8);
+  assert(rate7 >= 0.45 && rate7 <= 0.68, `Expected balanced cone 7 strike rate in [0.45, 0.68], got ${rate7}`);
+  assert(rate6 >= 0.25 && rate6 <= 0.50, `Expected balanced cone 6 strike rate in [0.25, 0.50], got ${rate6}`);
+  assert(rate8 >= 0.25 && rate8 <= 0.50, `Expected balanced cone 8 strike rate in [0.25, 0.50], got ${rate8}`);
   assert(countStrikes(7, 0.55) < 0.25, 'Deflected throw (u=0.55) must not receive sweet-spot strike bonus');
 
   // (e) Fart cloud tracks whichever elf turned red (all 10 standing, AND when only back-row Pin 7/10 stand)
