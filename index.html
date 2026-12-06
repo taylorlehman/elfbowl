@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elf Bowling</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main id="game-viewport">
+    <canvas id="game-canvas" width="800" height="600" tabindex="0" aria-label="Elf Bowling 800 by 600 game canvas"></canvas>
+  </main>
+
+  <button id="btn-mute" type="button" class="mute-icon-btn" aria-label="Mute audio" aria-pressed="false" title="Mute / Unmute Audio (M)">
+    <svg id="mute-svg-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+    </svg>
+    <svg id="mute-svg-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+      <line x1="23" y1="9" x2="17" y2="15"></line>
+      <line x1="17" y1="9" x2="23" y2="15"></line>
+    </svg>
+  </button>
+
+  <section id="score-modal" class="score-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="score-modal-title" hidden>
+    <div class="score-card">
+      <header class="score-header">
+        <div>
+          <h2 id="score-modal-title">HIGH SCORES</h2>
+          <span id="score-mode-badge" class="score-mode-badge">Local Session</span>
+        </div>
+        <button id="btn-score-close" type="button" class="score-x-btn" aria-label="Close high scores">&times;</button>
+      </header>
+
+      <form id="score-submit-bar" class="score-submit-bar" hidden>
+        <div class="score-your-readout">
+          <span class="score-your-label">YOUR SCORE</span>
+          <strong id="score-your-value" class="score-your-value">000</strong>
+        </div>
+        <div class="score-input-row">
+          <input id="score-name-input" type="text" maxlength="18" autocomplete="nickname" placeholder="Enter your name..." aria-label="Player name" />
+          <button id="btn-score-submit" type="submit" class="score-action-btn">POST SCORE</button>
+        </div>
+      </form>
+
+      <p id="score-status" class="score-status">Loading top scores...</p>
+
+      <div id="score-list" class="score-list" aria-live="polite"></div>
+
+      <footer class="score-footer">
+        <button id="btn-score-done" type="button" class="score-secondary-btn">CLOSE</button>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Pre-bundled offline-safe assets (file:// compatible, zero CORS) -->
+  <script src="assets/graphics_bundle.js"></script>
+  <script src="assets/sounds_bundle.js"></script>
+
+  <!-- Modular Engine -->
+  <script src="src/audio.js"></script>
+  <script src="src/scoring.js"></script>
+  <script src="src/physics.js"></script>
+  <script src="src/entities.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/firebase.js"></script>
+  <script src="src/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+.DS_Store
+*.log
+.firebase/
+tools/__pycache__/
+assets/graphics/
+assets/sounds/
+research/

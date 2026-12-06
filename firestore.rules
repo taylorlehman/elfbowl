@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: elfbowl_scores
+// Document ID: {scoreId} (auto-generated)
+// Fields:
+//   - name: string (required, length 1..18) - Player arcade display name
+//   - score: int (required, range 0..300) - Final bowling score
+//   - strikes: int (required, range 0..12) - Total strikes in the game
+//   - spares: int (required, range 0..10) - Total spares in the game
+//   - createdAt: timestamp (required, must equal request.time) - Submission time
+//   Note: Append-only public leaderboard; updates and deletes are denied.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that all required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate string type and length bounds
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidElfBowlScore(data) {
+      let allowedFields = ['name', 'score', 'strikes', 'spares', 'createdAt'];
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength('name', 1, 18) &&
+        data.score is int && data.score >= 0 && data.score <= 300 &&
+        data.strikes is int && data.strikes >= 0 && data.strikes <= 12 &&
+        data.spares is int && data.spares >= 0 && data.spares <= 10 &&
+        data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public append-only arcade leaderboard for Elf Bowling.
+    match /elfbowl_scores/{scoreId} {
+      allow read: if true;
+      allow create: if isValidElfBowlScore(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Default deny for all other paths.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
