@@ -378,6 +378,9 @@
         frogDeflected: false,
         poopSlipped: false,
         rabbitHit: false,
+        rabbitDeflectFromU: u,
+        rabbitDeflectToU: u,
+        rabbitDeflectTimer: 0,
         panicTriggered: false,
         leftBall: ElfBowl.Physics.computeLeftBallPosition(0, u, reindeerShot),
         rightBall: null
@@ -732,7 +735,7 @@
               w.rabbit.poopDropped = true;
               w.rabbit.phase = 'hop_out';
             }
-          } else if (w.rabbit.x > 415) {
+          } else if (w.rabbit.x > 415 || w.rabbit.x < -35) {
             w.rabbit.active = false;
           }
         } else if (w.rabbit.phase === 'squat') {
@@ -746,7 +749,7 @@
           }
         } else {
           w.rabbit.x += w.rabbit.vx * dt;
-          if (w.rabbit.x > 415) {
+          if (w.rabbit.x > 415 || w.rabbit.x < -35) {
             w.rabbit.active = false;
           }
         }
@@ -985,6 +988,13 @@
         var dur = ElfBowl.Physics.TRAVEL_DURATION;
         var p = Math.min(1, state.phaseTimer / dur);
         state.world.santa.throwProgress = p;
+
+        if (ts.rabbitHit && ts.rabbitDeflectTimer < 0.16) {
+          ts.rabbitDeflectTimer = Math.min(0.16, ts.rabbitDeflectTimer + dt);
+          var deflectP = ts.rabbitDeflectTimer / 0.16;
+          ts.u = ts.rabbitDeflectFromU + (ts.rabbitDeflectToU - ts.rabbitDeflectFromU) * deflectP;
+        }
+
         ts.leftBall = ElfBowl.Physics.computeLeftBallPosition(p, ts.u, ts.reindeerShot);
 
         if (ts.reindeerShot && state.phaseTimer >= ElfBowl.Physics.REINDEER_HIT_T && !ts.reindeerBonked) {
@@ -1020,15 +1030,18 @@
           }
         }
 
-        // Rabbit collision
+        // Rabbit collision — deflect ball smoothly into the gutter without ending the throw early
         if (!cheatActive && !ts.rabbitHit && state.world.rabbit.active) {
           if (Math.abs(ts.leftBall.x - state.world.rabbit.x) < 26 &&
               Math.abs(ts.leftBall.y - state.world.rabbit.y) < 22) {
             ts.rabbitHit = true;
+            ts.rabbitDeflectFromU = ts.u;
+            ts.rabbitDeflectToU = ts.u >= 0 ? 1.2 : -1.2;
+            ts.rabbitDeflectTimer = 0;
+            audio.playSfx('sfx_reindeer_bonk');
+            triggerHaptic('heavy');
             state.world.rabbit.phase = 'hop_out';
-            state.world.rabbit.vx = 180;
-            _finishThrowImpact(ts);
-            return;
+            state.world.rabbit.vx = ts.u >= 0 ? -210 : 210;
           }
         }
 

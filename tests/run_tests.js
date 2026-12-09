@@ -1068,6 +1068,78 @@ runTest('Firebase Analytics events, Firestore/local high score leaderboard, Titl
   }
 });
 
+// 8. Rabbit mid-lane collision: continuous ball roll, smooth deflection into gutter, 0-pin miss
+runTest('Rabbit mid-lane collision smoothly deflects ball into gutter without vanishing', () => {
+  const sb = createBrowserSandbox();
+  const root = getApiWrapper(sb);
+  const api = root.api;
+  const st = root.state;
+
+  const sfxPlayed = [];
+  const origPlaySfx = root.engine.audio.playSfx.bind(root.engine.audio);
+  root.engine.audio.playSfx = function (key) {
+    sfxPlayed.push(key);
+    return origPlaySfx(key);
+  };
+
+  api.skipSplash();
+  api.startNewGame();
+  stepGame(sb, 3.0, 0.05);
+  assert.strictEqual(st.phase, 'AIMING_IDLE', 'Expected AIMING_IDLE before bowling');
+
+  // Clear other hazards and place active rabbit dead-center mid-lane
+  st.world.frog.active = false;
+  st.world.poopDecal.active = false;
+  st.world.rabbit.active = true;
+  st.world.rabbit.x = 199;
+  st.world.rabbit.y = 410;
+  st.world.rabbit.vx = 0;
+  st.world.rabbit.phase = 'squat';
+  st.world.rabbit.squatTimer = 0;
+  st.world.rabbit.poopDropped = true;
+
+  api.bowlBall(7);
+  assert.strictEqual(st.phase, 'BALL_THROWING');
+  assert(st.throwState && st.throwState.leftBall, 'Expected non-null throwState.leftBall on throw start');
+
+  let prevBall = { x: st.throwState.leftBall.x, y: st.throwState.leftBall.y };
+  let maxJumpPx = 0;
+  let rabbitHitSeen = false;
+  let lastU = st.throwState.u;
+  let ticks = 0;
+
+  while (st.phase === 'BALL_THROWING' && ticks++ < 60) {
+    stepGame(sb, 0.05, 0.05);
+    if (st.phase === 'BALL_THROWING') {
+      assert(st.throwState && st.throwState.leftBall, `Expected throwState.leftBall to remain non-null while BALL_THROWING (tick ${ticks})`);
+      const lb = st.throwState.leftBall;
+      const jump = Math.hypot(lb.x - prevBall.x, lb.y - prevBall.y);
+      if (jump > maxJumpPx) maxJumpPx = jump;
+      prevBall = { x: lb.x, y: lb.y };
+      lastU = st.throwState.u;
+      if (st.throwState.rabbitHit && !rabbitHitSeen) {
+        rabbitHitSeen = true;
+        assert.strictEqual(st.phase, 'BALL_THROWING', 'Ball must keep rolling in BALL_THROWING immediately after rabbit hit');
+        assert.strictEqual(st.world.rabbit.phase, 'hop_out', 'Rabbit should startle into hop_out');
+        assert.strictEqual(st.world.rabbit.vx, -210, 'Rabbit should hop left off lane when ball deflects right');
+      }
+    }
+  }
+
+  assert.strictEqual(rabbitHitSeen, true, 'Expected ball to hit active rabbit mid-lane');
+  assert(maxJumpPx <= 45, `Expected continuous ball movement (max per-tick jump <= 45px), got ${maxJumpPx.toFixed(2)}px`);
+  assert(Math.abs(lastU) >= 1.05, `Expected ball to deflect into gutter (|u| >= 1.05), got ${lastU}`);
+  assert.strictEqual(st.phase, 'POST_THROW_REACTION', `Expected POST_THROW_REACTION when roll completes, got ${st.phase}`);
+  assert.strictEqual(st.lastRollResult.pins, 0, 'Expected 0-pin miss after rabbit deflection');
+  assert.strictEqual(st.scorer.standingPinsCount, 10, 'Expected all 10 pins still standing after rabbit deflection');
+  assert.strictEqual(st.scorer.getFrameDisplay(0).rolls[0], '-', 'Expected "-" miss recorded on scoreboard');
+  assert(sfxPlayed.includes('sfx_reindeer_bonk'), `Expected impact SFX on rabbit hit, saw ${JSON.stringify(sfxPlayed)}`);
+
+  // Verify startled rabbit with negative vx exits cleanly off left edge
+  stepGame(sb, 2.0, 0.05);
+  assert.strictEqual(st.world.rabbit.active, false, 'Expected startled rabbit to deactivate after hopping off left edge');
+});
+
 const failed = results.filter((r) => !r.ok);
 console.log(`\nSummary: ${results.length - failed.length}/${results.length} tests passed.`);
 process.exit(failed.length === 0 ? 0 : 1);
