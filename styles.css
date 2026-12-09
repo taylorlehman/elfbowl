@@ -6,17 +6,25 @@ html,
 body {
   margin: 0;
   padding: 0;
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
   background: #000;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 #game-viewport {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -26,18 +34,23 @@ body {
 #game-canvas {
   width: min(100vw, calc(100vh * 4 / 3));
   height: min(100vh, calc(100vw * 3 / 4));
+  width: min(100vw, calc(100dvh * 4 / 3));
+  height: min(100dvh, calc(100vw * 3 / 4));
   display: block;
   background: #000;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   outline: none;
   cursor: pointer;
+  touch-action: none;
 }
 
 .mute-icon-btn {
   position: fixed;
   top: 12px;
+  top: max(12px, env(safe-area-inset-top));
   right: 12px;
+  right: max(12px, env(safe-area-inset-right));
   z-index: 20;
   width: 38px;
   height: 38px;
@@ -88,6 +101,10 @@ body {
 .score-card {
   width: 100%;
   max-width: 470px;
+  max-height: calc(100vh - 20px);
+  max-height: calc(100dvh - 20px);
+  display: flex;
+  flex-direction: column;
   background: #eef2fa;
   color: #111827;
   border: 4px solid #000;
@@ -234,9 +251,12 @@ body {
 }
 
 .score-list {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 6px 16px 12px;
   max-height: 290px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .score-row {
@@ -317,4 +337,23 @@ body {
 
 .score-secondary-btn:hover {
   background: #1f3d7a;
+}
+
+@media (max-height: 500px) {
+  .score-modal-overlay {
+    padding: 8px;
+  }
+  .score-header {
+    padding: 8px 14px;
+  }
+  .score-header h2 {
+    font-size: 17px;
+  }
+  .score-submit-bar {
+    padding: 8px 14px;
+    gap: 6px;
+  }
+  .score-footer {
+    padding: 8px 14px;
+  }
 }

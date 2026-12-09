@@ -1,0 +1,278 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		EB1000010000000000000001 /* ElfBowlingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1000020000000000000001 /* ElfBowlingApp.swift */; };
+		EB1000010000000000000002 /* LocalWebServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1000020000000000000002 /* LocalWebServer.swift */; };
+		EB1000010000000000000003 /* GameWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1000020000000000000003 /* GameWebView.swift */; };
+		EB1000010000000000000004 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EB1000020000000000000004 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		EB1000020000000000000001 /* ElfBowlingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElfBowlingApp.swift; sourceTree = "<group>"; };
+		EB1000020000000000000002 /* LocalWebServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalWebServer.swift; sourceTree = "<group>"; };
+		EB1000020000000000000003 /* GameWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameWebView.swift; sourceTree = "<group>"; };
+		EB1000020000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EB1000020000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		EB1000030000000000000001 /* ElfBowling.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ElfBowling.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EB1000100000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		EB1000040000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				EB1000040000000000000002 /* ElfBowling */,
+				EB1000040000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		EB1000040000000000000002 /* ElfBowling */ = {
+			isa = PBXGroup;
+			children = (
+				EB1000020000000000000001 /* ElfBowlingApp.swift */,
+				EB1000020000000000000002 /* LocalWebServer.swift */,
+				EB1000020000000000000003 /* GameWebView.swift */,
+				EB1000020000000000000004 /* Assets.xcassets */,
+				EB1000020000000000000005 /* Info.plist */,
+			);
+			path = ElfBowling;
+			sourceTree = "<group>";
+		};
+		EB1000040000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EB1000030000000000000001 /* ElfBowling.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EB1000200000000000000001 /* ElfBowling */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EB1000500000000000000002 /* Build configuration list for PBXNativeTarget "ElfBowling" */;
+			buildPhases = (
+				EB1000210000000000000001 /* Sources */,
+				EB1000100000000000000001 /* Frameworks */,
+				EB1000220000000000000001 /* Resources */,
+				EB1000230000000000000001 /* Sync WebApp Bundle */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ElfBowling;
+			productName = ElfBowling;
+			productReference = EB1000030000000000000001 /* ElfBowling.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EB1000300000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2620;
+				LastUpgradeCheck = 2620;
+				TargetAttributes = {
+					EB1000200000000000000001 = {
+						CreatedOnToolsVersion = 26.2;
+					};
+				};
+			};
+			buildConfigurationList = EB1000500000000000000001 /* Build configuration list for PBXProject "ElfBowling" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = EB1000040000000000000001;
+			productRefGroup = EB1000040000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EB1000200000000000000001 /* ElfBowling */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EB1000220000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EB1000010000000000000004 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		EB1000230000000000000001 /* Sync WebApp Bundle */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Sync WebApp Bundle";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nWEB_SRC=\"${PROJECT_DIR}/../..\"\nDEST=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/WebApp\"\nrm -rf \"$DEST\"\nmkdir -p \"$DEST/src\" \"$DEST/assets\"\ncp \"$WEB_SRC/index.html\" \"$WEB_SRC/styles.css\" \"$DEST/\"\ncp \"$WEB_SRC/src/\"*.js \"$DEST/src/\"\ncp \"$WEB_SRC/assets/graphics_bundle.js\" \"$WEB_SRC/assets/sounds_bundle.js\" \"$DEST/assets/\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		EB1000210000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EB1000010000000000000001 /* ElfBowlingApp.swift in Sources */,
+				EB1000010000000000000002 /* LocalWebServer.swift in Sources */,
+				EB1000010000000000000003 /* GameWebView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		EB1000400000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		EB1000400000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		EB1000400000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = S3TWX3Q6Z2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ElfBowling/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.taylorlehman.elfbowl;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		EB1000400000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = S3TWX3Q6Z2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ElfBowling/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.taylorlehman.elfbowl;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		EB1000500000000000000001 /* Build configuration list for PBXProject "ElfBowling" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EB1000400000000000000001 /* Debug */,
+				EB1000400000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EB1000500000000000000002 /* Build configuration list for PBXNativeTarget "ElfBowling" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EB1000400000000000000003 /* Debug */,
+				EB1000400000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = EB1000300000000000000001 /* Project object */;
+}

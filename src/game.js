@@ -84,6 +84,14 @@
       }
     }
 
+    function triggerHaptic(kind) {
+      try {
+        if (global.webkit && global.webkit.messageHandlers && global.webkit.messageHandlers.haptics) {
+          global.webkit.messageHandlers.haptics.postMessage(kind);
+        }
+      } catch (_e) {}
+    }
+
     function computeGameStats() {
       var strikes = 0;
       var spares = 0;
@@ -376,6 +384,7 @@
       };
 
       audio.playSfx('sfx_ball_roll');
+      triggerHaptic('tap');
       return true;
     }
 
@@ -608,8 +617,10 @@
 
       if (res.knockedIds.length > 0) {
         audio.playSfx('sfx_pin_crash');
+        triggerHaptic('crash');
       } else if (res.isGutter) {
         audio.playSfx('sfx_gutter_groan');
+        triggerHaptic('heavy');
       }
 
       var rollResult = scorer.recordRoll(res.knockedIds.length);
@@ -626,6 +637,7 @@
       if (rollResult.isStrike || rollResult.isSpare) {
         state.world.santa.pose = 'back_celebrate';
         audio.playVoice('vo_santa_hohoho');
+        triggerHaptic('strike');
         holdDuration = 2.0;
       } else if (res.headDodged) {
         state.world.santa.pose = 'front_annoyed';
@@ -980,6 +992,7 @@
           state.world.reindeer.ko = true;
           audio.playSfx('sfx_reindeer_bonk');
           audio.playVoice('vo_reindeer_groan');
+          triggerHaptic('heavy');
           _finishThrowImpact(ts);
           return;
         }
@@ -1000,6 +1013,7 @@
             state.world.frog.splatY = state.world.frog.y;
             state.world.frog.splatTimer = 0;
             audio.playSfx('sfx_frog_splat');
+            triggerHaptic('heavy');
             if (!cheatActive) {
               ts.u += (ts.u >= 0 ? 0.12 : -0.12);
             }
@@ -1420,7 +1434,17 @@
 
     function bindDomEvents() {
       if (!canvas || typeof document === 'undefined') return;
+      var lastTouchTapMs = 0;
+      canvas.addEventListener('touchstart', function (ev) {
+        if (!ev || !ev.changedTouches || !ev.changedTouches[0]) return;
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        lastTouchTapMs = Date.now();
+        audio.unlock();
+        var pt = _toCanvasCoords(ev.changedTouches[0]);
+        handleCanvasClick(pt.x, pt.y);
+      }, { passive: false });
       canvas.addEventListener('click', function (ev) {
+        if (Date.now() - lastTouchTapMs < 450) return;
         var pt = _toCanvasCoords(ev);
         handleCanvasClick(pt.x, pt.y);
       });

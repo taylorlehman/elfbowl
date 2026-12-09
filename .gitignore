@@ -5,3 +5,7 @@ tools/__pycache__/
 assets/graphics/
 assets/sounds/
 research/
+ios/ElfBowling/build/
+ios/ElfBowling/DerivedData/
+*.xcuserdata
+*.xcworkspace/xcuserdata/
