@@ -69,14 +69,18 @@
     this.activeBgm = null;   // { key, type, node, stop }
     this.activeSfx = [];
     this.lastPlayed = {};
+    this._soundsHydrated = false;
+    this._loadHookBound = false;
   }
 
-  AudioEngine.prototype.init = function () {
-    var sounds = global.ELF_BOWL_SOUNDS || {};
+  AudioEngine.prototype.refreshSounds = function () {
+    var sounds = global.ELF_BOWL_SOUNDS;
+    if (!sounds || typeof sounds !== 'object') return false;
     var keys = Object.keys(sounds);
+    if (keys.length === 0) return false;
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (typeof global.Audio === 'function' && sounds[k]) {
+      if (!this.htmlPool[k] && typeof global.Audio === 'function' && sounds[k]) {
         try {
           var el = new global.Audio(sounds[k]);
           el.preload = 'auto';
@@ -84,6 +88,34 @@
         } catch (_e) {
           // Ignore in restricted environments
         }
+      }
+    }
+    this._soundsHydrated = true;
+    if (this.ctx) {
+      this._preloadBuffers();
+    }
+    return true;
+  };
+
+  AudioEngine.prototype.init = function () {
+    var self = this;
+    this.refreshSounds();
+    if (!this._loadHookBound) {
+      this._loadHookBound = true;
+      if (typeof global.addEventListener === 'function') {
+        global.addEventListener('load', function () {
+          self.refreshSounds();
+        });
+      }
+      if (typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+        try {
+          var sfxScript = document.querySelector('script[src*="sounds_bundle"]');
+          if (sfxScript && typeof sfxScript.addEventListener === 'function') {
+            sfxScript.addEventListener('load', function () {
+              self.refreshSounds();
+            });
+          }
+        } catch (_e) {}
       }
     }
   };
@@ -108,7 +140,11 @@
       } catch (_e2) {}
     }
     this.unlocked = true;
-    this._preloadBuffers();
+    if (!this._soundsHydrated && global.ELF_BOWL_SOUNDS) {
+      this.refreshSounds();
+    } else {
+      this._preloadBuffers();
+    }
   };
 
   AudioEngine.prototype._preloadBuffers = function () {
@@ -240,6 +276,9 @@
 
   AudioEngine.prototype._playInternal = function (key, opts) {
     this.lastPlayed[key] = Date.now();
+    if (!this._soundsHydrated && global.ELF_BOWL_SOUNDS) {
+      this.refreshSounds();
+    }
     if (this.muted && !(opts && opts.loop)) {
       return null;
     }

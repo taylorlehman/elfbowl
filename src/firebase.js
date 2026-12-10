@@ -16,6 +16,40 @@
     return cleaned.slice(0, 18);
   }
 
+  function sanitizeCupCode(rawCode) {
+    var cleaned = String(rawCode == null ? '' : rawCode).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleaned.length < 2 || cleaned.length > 5) return null;
+    return cleaned;
+  }
+
+  function formatCupName(rawName, cupCode) {
+    var code = sanitizeCupCode(cupCode);
+    var cleaned = String(rawName == null ? '' : rawName).replace(/[\r\n\t]+/g, ' ').trim();
+    if (!code) {
+      return sanitizeName(cleaned);
+    }
+    // Strip any existing [CODE] prefix so we do not double-prefix
+    cleaned = cleaned.replace(/^\[[A-Za-z0-9]{2,5}\]\s*/, '').trim();
+    var prefix = '[' + code + '] ';
+    var maxPlayerLen = Math.max(1, 18 - prefix.length);
+    var base = cleaned ? cleaned.slice(0, maxPlayerLen).trim() : 'Bowler';
+    if (!base) base = 'Bowler';
+    return (prefix + base).slice(0, 18);
+  }
+
+  function stripCupPrefix(name, cupCode) {
+    var raw = String(name == null ? '' : name);
+    var code = sanitizeCupCode(cupCode);
+    if (!code) {
+      return { matched: false, displayName: raw };
+    }
+    var prefix = '[' + code + '] ';
+    if (raw.slice(0, prefix.length).toUpperCase() === prefix) {
+      return { matched: true, displayName: raw.slice(prefix.length).trim() || 'Bowler' };
+    }
+    return { matched: false, displayName: raw };
+  }
+
   function clampInt(val, min, max) {
     var n = parseInt(val, 10);
     if (!Number.isFinite(n)) n = 0;
@@ -56,8 +90,39 @@
     var analytics = null;
     var analyticsMod = null;
     var localScores = [];
+    var sessionOnlyScores = [];
     var eventLog = [];
     var pendingEvents = [];
+
+    function _mergeUniqueById(primary, secondary) {
+      var seen = {};
+      var merged = [];
+      var lists = [primary || [], secondary || []];
+      for (var l = 0; l < lists.length; l++) {
+        var arr = lists[l];
+        for (var i = 0; i < arr.length; i++) {
+          var item = arr[i];
+          if (!item) continue;
+          var key = item.id || (item.name + '|' + item.score + '|' + item.createdAtMs);
+          if (!seen[key]) {
+            seen[key] = true;
+            merged.push(item);
+          }
+        }
+      }
+      return merged;
+    }
+
+    function _filterCupEntries(list, cupCode, limitN) {
+      var out = [];
+      for (var i = 0; i < list.length; i++) {
+        var info = stripCupPrefix(list[i].name, cupCode);
+        if (info.matched) {
+          out.push(list[i]);
+        }
+      }
+      return sortScoresDesc(out).slice(0, limitN);
+    }
 
     function _canTryNetworkInit() {
       if (typeof global.fetch !== 'function') return false;
@@ -183,8 +248,8 @@
           snap.forEach(function (docSnap) {
             fetched.push(normalizeEntry(docSnap.id, docSnap.data()));
           });
-          localScores = sortScoresDesc(fetched);
-          return { mode: 'firebase', scores: localScores.slice(0, limitN), error: null };
+          localScores = sortScoresDesc(_mergeUniqueById(fetched, sessionOnlyScores)).slice(0, 50);
+          return { mode: 'firebase', scores: sortScoresDesc(fetched).slice(0, limitN), error: null };
         }).catch(function (err) {
           return {
             mode: 'local',
@@ -195,13 +260,58 @@
       });
     }
 
+    function fetchCupScores(cupCode, maxCount) {
+      var code = sanitizeCupCode(cupCode);
+      var limitN = clampInt(maxCount || 10, 1, 50);
+      if (!code) {
+        return fetchTopScores(limitN);
+      }
+      return init().then(function () {
+        if (mode !== 'firebase' || !db || !firestoreMod) {
+          var localCup = _filterCupEntries(_mergeUniqueById(localScores, sessionOnlyScores), code, limitN);
+          return { mode: 'local', cupCode: code, scores: localCup, error: null };
+        }
+        var colRef = firestoreMod.collection(db, COLLECTION_NAME);
+        var qRecent = firestoreMod.query(colRef, firestoreMod.orderBy('createdAt', 'desc'), firestoreMod.limit(50));
+        var qTop = firestoreMod.query(colRef, firestoreMod.orderBy('score', 'desc'), firestoreMod.limit(50));
+        return Promise.all([
+          firestoreMod.getDocs(qRecent),
+          firestoreMod.getDocs(qTop)
+        ]).then(function (snaps) {
+          var combined = [];
+          for (var s = 0; s < snaps.length; s++) {
+            snaps[s].forEach(function (docSnap) {
+              combined.push(normalizeEntry(docSnap.id, docSnap.data()));
+            });
+          }
+          var merged = _mergeUniqueById(combined, sessionOnlyScores);
+          return {
+            mode: 'firebase',
+            cupCode: code,
+            scores: _filterCupEntries(merged, code, limitN),
+            error: null
+          };
+        }).catch(function (err) {
+          var fallbackCup = _filterCupEntries(_mergeUniqueById(localScores, sessionOnlyScores), code, limitN);
+          return {
+            mode: 'local',
+            cupCode: code,
+            scores: fallbackCup,
+            error: err && err.message ? err.message : 'Unable to load online cup scores'
+          };
+        });
+      });
+    }
+
     function recordLocalScore(rawEntry) {
       var entry = normalizeEntry('local-' + Date.now() + '-' + localScores.length, rawEntry);
-      localScores = sortScoresDesc(localScores.concat([entry])).slice(0, 25);
+      localScores = sortScoresDesc(localScores.concat([entry])).slice(0, 50);
+      sessionOnlyScores = sortScoresDesc(sessionOnlyScores.concat([entry])).slice(0, 25);
       return entry;
     }
 
-    function submitScore(rawEntry) {
+    function submitScore(rawEntry, opts) {
+      opts = opts || {};
       var sanitized = normalizeEntry(null, rawEntry);
       var localEntry = recordLocalScore(sanitized);
       trackEvent('post_score', {
@@ -211,9 +321,19 @@
       });
 
       return init().then(function () {
+        if (opts.skipRemote) {
+          return {
+            mode: 'local',
+            skippedRemoteCheat: true,
+            entry: localEntry,
+            scores: getLocalScores(10),
+            error: null
+          };
+        }
         if (mode !== 'firebase' || !db || !firestoreMod) {
           return {
             mode: 'local',
+            skippedRemoteCheat: false,
             entry: localEntry,
             scores: getLocalScores(10),
             error: null
@@ -231,6 +351,7 @@
             return fetchTopScores(10).then(function (topRes) {
               return {
                 mode: 'firebase',
+                skippedRemoteCheat: false,
                 entry: Object.assign({}, sanitized, { id: docRef.id }),
                 scores: topRes.scores,
                 error: topRes.error
@@ -240,6 +361,7 @@
           .catch(function (err) {
             return {
               mode: 'local',
+              skippedRemoteCheat: false,
               entry: localEntry,
               scores: getLocalScores(10),
               error: err && err.message ? err.message : 'Unable to save score online'
@@ -256,8 +378,12 @@
       getLocalScores: getLocalScores,
       recordLocalScore: recordLocalScore,
       fetchTopScores: fetchTopScores,
+      fetchCupScores: fetchCupScores,
       submitScore: submitScore,
-      sanitizeName: sanitizeName
+      sanitizeName: sanitizeName,
+      sanitizeCupCode: sanitizeCupCode,
+      formatCupName: formatCupName,
+      stripCupPrefix: stripCupPrefix
     };
   }
 

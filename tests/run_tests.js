@@ -243,7 +243,7 @@ runTest('Zero missing/mismatched asset keys referenced across src/*.js', () => {
 });
 
 // Build a clean Node 22 VM harness simulating Browser + Canvas 2D + Web Audio
-function createBrowserSandbox() {
+function createBrowserSandbox(opts = {}) {
   const drawCalls = [];
   const invalidCalls = [];
   const audioLog = [];
@@ -469,7 +469,7 @@ function createBrowserSandbox() {
     innerWidth: 1280,
     innerHeight: 800,
     devicePixelRatio: 1,
-    location: { href: 'http://localhost/' },
+    location: { href: opts.locationHref || 'http://localhost/' },
     addEventListener(type, fn) {
       if (!winListeners.has(type)) winListeners.set(type, []);
       winListeners.get(type).push(fn);
@@ -509,6 +509,13 @@ function createBrowserSandbox() {
   };
   windowObj.window = windowObj;
   windowObj.self = windowObj;
+  if (opts.touchCapable) {
+    windowObj.ontouchstart = null;
+    windowObj.navigator = { maxTouchPoints: 5 };
+  }
+  if (opts.localStorage) {
+    windowObj.localStorage = opts.localStorage;
+  }
 
   const documentObj = {
     body: makeMockElement('body', 'body'),
@@ -1138,6 +1145,153 @@ runTest('Rabbit mid-lane collision smoothly deflects ball into gutter without va
   // Verify startled rabbit with negative vx exits cleanly off left edge
   stepGame(sb, 2.0, 0.05);
   assert.strictEqual(st.world.rabbit.active, false, 'Expected startled rabbit to deactivate after hopping off left edge');
+});
+
+// 9. Loop 1: OpenGraph / Twitter meta tags & static OG card + icons
+runTest('Loop 1: OpenGraph/Twitter meta tags, absolute og:image URL, 1200x630 <250KB card & icons', () => {
+  const html = readTextIfExists('index.html');
+  assert(html.includes('property="og:image" content="https://taylorlehman.com/elfbowl/assets/og-card.png"'),
+    'index.html must include absolute og:image URL');
+  assert(html.includes('property="og:title"'), 'index.html must include og:title');
+  assert(html.includes('property="og:description"'), 'index.html must include og:description');
+  assert(html.includes('name="twitter:card" content="summary_large_image"'), 'index.html must include twitter:card');
+  assert(html.includes('href="assets/favicon-32.png"'), 'index.html must link assets/favicon-32.png');
+  assert(html.includes('href="assets/apple-touch-icon.png"'), 'index.html must link assets/apple-touch-icon.png');
+
+  function readPngInfo(rel) {
+    const full = path.join(ROOT, rel);
+    assert(fs.existsSync(full), `Missing static image asset: ${rel}`);
+    const buf = fs.readFileSync(full);
+    assert(buf.length > 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47,
+      `File is not a valid PNG: ${rel}`);
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), bytes: buf.length };
+  }
+
+  const og = readPngInfo('assets/og-card.png');
+  assert.strictEqual(og.width, 1200, `Expected og-card.png width 1200, got ${og.width}`);
+  assert.strictEqual(og.height, 630, `Expected og-card.png height 630, got ${og.height}`);
+  assert(og.bytes < 250 * 1024, `Expected og-card.png < 250 KB, got ${og.bytes} bytes`);
+
+  const fav = readPngInfo('assets/favicon-32.png');
+  assert.strictEqual(fav.width, 32, `Expected favicon-32.png width 32, got ${fav.width}`);
+  assert.strictEqual(fav.height, 32, `Expected favicon-32.png height 32, got ${fav.height}`);
+
+  const apple = readPngInfo('assets/apple-touch-icon.png');
+  assert.strictEqual(apple.width, 180, `Expected apple-touch-icon.png width 180, got ${apple.width}`);
+  assert.strictEqual(apple.height, 180, `Expected apple-touch-icon.png height 180, got ${apple.height}`);
+});
+
+// 10. Loop 2: <50ms boot loader, defer/async audio split, portrait thumb dock & touch copy
+runTest('Loop 2: #boot-loader, defer/async audio refreshSounds, portrait thumb dock & touch copy', () => {
+  const html = readTextIfExists('index.html');
+  const css = readTextIfExists('styles.css');
+  assert(html.includes('id="boot-loader"'), 'index.html must include #boot-loader');
+  assert(html.includes('id="mobile-thumb-btn"'), 'index.html must include #mobile-thumb-btn');
+  assert(/<script\s+defer\s+src="assets\/graphics_bundle\.js"/.test(html), 'graphics_bundle.js must use defer');
+  assert(/<script\s+defer\s+src="src\/game\.js"/.test(html), 'src/game.js must use defer');
+  assert(/<script\s+async\s+src="assets\/sounds_bundle\.js"/.test(html), 'sounds_bundle.js must use async');
+  assert(html.indexOf('src="src/game.js"') < html.indexOf('src="assets/sounds_bundle.js"'),
+    'async sounds_bundle.js must appear after src/game.js');
+  assert(css.includes('@media (orientation: portrait) and (pointer: coarse)'),
+    'styles.css must gate portrait thumb dock behind @media (orientation: portrait) and (pointer: coarse)');
+
+  const sb = createBrowserSandbox({ touchCapable: true });
+  const root = getApiWrapper(sb);
+  const st = root.state;
+  const audio = root.engine.audio;
+
+  assert.strictEqual(sb.document.getElementById('boot-loader').hidden, true, '#boot-loader must hide inside boot()');
+  assert.strictEqual(typeof audio.refreshSounds, 'function', 'AudioEngine.prototype.refreshSounds must exist');
+  assert(Object.keys(audio.htmlPool).length >= EXPECTED_SOUNDS_KEYS.length,
+    `Expected async sounds_bundle.js hydrated via refreshSounds(), got ${Object.keys(audio.htmlPool).length}`);
+
+  // Touch-aware splash & tutorial copy
+  sb.clearDrawTrace();
+  root.api.renderNow();
+  assert(sb.drawCalls.some((c) => c.op === 'fillText' && c.t === 'Tap anywhere to skip'),
+    'Expected touch-aware splash prompt on touch devices');
+
+  // Portrait thumb dock advances SPLASH -> TITLE -> GAMEPLAY and bowls on touchstart
+  const thumbBtn = sb.document.getElementById('mobile-thumb-btn');
+  thumbBtn.dispatchEvent({ type: 'touchstart', preventDefault() {} });
+  assert.strictEqual(st.screen, 'TITLE', 'Thumb button touchstart on SPLASH_MATURE must advance to TITLE');
+
+  thumbBtn.dispatchEvent({ type: 'touchstart', preventDefault() {} });
+  assert.strictEqual(st.screen, 'GAMEPLAY', 'Thumb button touchstart on TITLE must start GAMEPLAY');
+  stepGame(sb, 3.0, 0.05);
+  assert.strictEqual(st.phase, 'AIMING_IDLE', 'Expected AIMING_IDLE');
+
+  sb.clearDrawTrace();
+  root.api.renderNow();
+  assert(sb.drawCalls.some((c) => c.op === 'fillText' && c.t === 'Tap anywhere below'),
+    'Expected touch-aware Frame 1 tutorial copy on touch devices');
+
+  thumbBtn.dispatchEvent({ type: 'touchstart', preventDefault() {} });
+  assert.strictEqual(st.phase, 'BALL_THROWING', 'Thumb button touchstart during AIMING_IDLE must bowl');
+});
+
+// 11. Loop 5: ?cup=CODE mini-leaderboards, Ctrl+X skipRemote cheat guard, #score-share-bar & localStorage guard
+runTest('Loop 5: ?cup=CODE mini-leaderboards, Ctrl+X remote cheat guard, #score-share-bar & localStorage', () => {
+  const store = {};
+  const mockStorage = {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+    setItem(k, v) { store[k] = String(v); },
+  };
+  const sb = createBrowserSandbox({
+    locationHref: 'http://localhost/?cup=acme&utm_source=slack',
+    localStorage: mockStorage,
+  });
+  const root = getApiWrapper(sb);
+  const api = root.api;
+  const st = root.state;
+  const fb = sb.window.ElfBowl.Firebase;
+
+  assert.strictEqual(typeof sb.window.URLSearchParams, 'undefined', 'VM sandbox must stay without URLSearchParams');
+  assert.strictEqual(st.cupCode, 'ACME', 'Pure ES5 parser must extract & uppercase ?cup=acme');
+  assert.strictEqual(st.screen, 'TITLE', 'Valid ?cup= param should auto-skip splash to TITLE');
+  assert.strictEqual(fb.sanitizeCupCode('x'), null, '1-char cup code must be rejected');
+  assert.strictEqual(fb.sanitizeCupCode('toolong'), null, '6+ char cup code must be rejected');
+  assert.strictEqual(fb.formatCupName('TaylorVeryLongName', 'ACME'), '[ACME] TaylorVeryL',
+    'Cup-prefixed name must stay <= 18 chars');
+  assert(fb.formatCupName('TaylorVeryLongName', 'ACME').length <= 18);
+
+  // Play a cheated 300 game and verify skipRemote flag is passed to fb.submitScore
+  api.startNewGame();
+  assert.strictEqual(st.cheatedThisGame, false, 'Fresh game must start with cheatedThisGame === false');
+  sb.dispatchKey('x', { ctrlKey: true, code: 'KeyX' });
+  assert.strictEqual(st.cheatedThisGame, true, 'Ctrl+X must set state.cheatedThisGame === true');
+
+  let guard = 0;
+  while (st.screen !== 'GAME_OVER' && guard++ < 400) {
+    if (st.screen === 'GAMEPLAY' && st.phase === 'AIMING_IDLE') api.bowlBall(7);
+    stepGame(sb, 0.2, 0.05);
+  }
+  assert.strictEqual(st.screen, 'GAME_OVER', 'Expected GAME_OVER');
+
+  let capturedOpts = null;
+  const origSubmit = fb.submitScore;
+  fb.submitScore = function (entry, opts) {
+    capturedOpts = opts;
+    return origSubmit(entry, opts);
+  };
+
+  root.engine.handleCanvasClick(600, 376);
+  assert.strictEqual(sb.document.getElementById('btn-tab-cup').hidden, false, '#btn-tab-cup must be visible for ?cup=ACME');
+  assert.strictEqual(sb.document.getElementById('score-submit-bar').hidden, false, '#score-submit-bar visible before submit');
+
+  api.registerCurrentScore('TaylorLongNameTest');
+  assert(capturedOpts && capturedOpts.skipRemote === true, 'Cheated run must pass { skipRemote: true } to fb.submitScore');
+  assert.strictEqual(sb.document.getElementById('score-submit-bar').hidden, true, '#score-submit-bar must hide after submit');
+  assert.strictEqual(sb.document.getElementById('score-share-bar').hidden, false, '#score-share-bar must reveal after submit');
+  assert.strictEqual(store.elfbowl_name, 'TaylorLongNameTest', 'Player name must persist in guarded localStorage');
+
+  const top = fb.getLocalScores(10);
+  assert(top[0].name.startsWith('[ACME] '), `Expected [ACME] prefixed name, got ${top[0].name}`);
+  assert(top[0].name.length <= 18, `Expected <= 18 char stored name, got ${top[0].name.length}`);
+
+  const shareText = api.buildShareStandingsText();
+  assert(shareText.includes('#ACME') && shareText.includes('https://taylorlehman.com/elfbowl/?cup=ACME'),
+    `Expected share standings text to include #ACME and cup URL, got:\n${shareText}`);
 });
 
 const failed = results.filter((r) => !r.ok);

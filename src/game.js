@@ -3,6 +3,100 @@
 
   var ElfBowl = (global.ElfBowl = global.ElfBowl || {});
 
+  var SHARE_BASE_URL = 'https://taylorlehman.com/elfbowl/';
+
+  function parseQueryParams(loc) {
+    var out = {};
+    if (!loc) return out;
+    var raw = '';
+    if (typeof loc.search === 'string' && loc.search.length > 0) {
+      raw = loc.search;
+    } else if (typeof loc.href === 'string') {
+      var qIdx = loc.href.indexOf('?');
+      if (qIdx >= 0) {
+        raw = loc.href.slice(qIdx);
+        var hIdx = raw.indexOf('#');
+        if (hIdx >= 0) raw = raw.slice(0, hIdx);
+      }
+    }
+    if (!raw) return out;
+    if (raw.charAt(0) === '?') raw = raw.slice(1);
+    if (!raw) return out;
+    var parts = raw.split('&');
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i];
+      if (!part) continue;
+      var eq = part.indexOf('=');
+      var k = eq >= 0 ? part.slice(0, eq) : part;
+      var v = eq >= 0 ? part.slice(eq + 1) : '';
+      try {
+        k = decodeURIComponent(k.replace(/\+/g, ' '));
+        v = decodeURIComponent(v.replace(/\+/g, ' '));
+      } catch (_e) {}
+      if (k) out[k] = v;
+    }
+    return out;
+  }
+
+  function sanitizeCupCodeFallback(raw) {
+    var cleaned = String(raw == null ? '' : raw).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cleaned.length < 2 || cleaned.length > 5) return null;
+    return cleaned;
+  }
+
+  function loadSavedPlayerName() {
+    try {
+      if (global.localStorage && typeof global.localStorage.getItem === 'function') {
+        var saved = global.localStorage.getItem('elfbowl_name');
+        if (typeof saved === 'string' && saved.trim()) {
+          return saved.trim().slice(0, 18);
+        }
+      }
+    } catch (_e) {}
+    return '';
+  }
+
+  function savePlayerName(name) {
+    try {
+      if (global.localStorage && typeof global.localStorage.setItem === 'function') {
+        var clean = String(name || '').replace(/^\[[A-Za-z0-9]{2,5}\]\s*/, '').trim().slice(0, 18);
+        if (clean) global.localStorage.setItem('elfbowl_name', clean);
+      }
+    } catch (_e) {}
+  }
+
+  function copyTextToClipboard(text, cb) {
+    var done = typeof cb === 'function' ? cb : function () {};
+    try {
+      if (global.navigator && global.navigator.clipboard && typeof global.navigator.clipboard.writeText === 'function') {
+        global.navigator.clipboard.writeText(text).then(
+          function () { done(true); },
+          function () { done(_copyFallback(text)); }
+        );
+        return;
+      }
+    } catch (_e) {}
+    done(_copyFallback(text));
+  }
+
+  function _copyFallback(text) {
+    try {
+      if (typeof document !== 'undefined' && document.body && typeof document.createElement === 'function') {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        if (typeof ta.select === 'function') ta.select();
+        var ok = typeof document.execCommand === 'function' ? !!document.execCommand('copy') : false;
+        if (document.body.removeChild) document.body.removeChild(ta);
+        return ok;
+      }
+    } catch (_e) {}
+    return false;
+  }
+
   function createGameEngine(canvas) {
     var audio = new ElfBowl.AudioEngine();
     audio.init();
@@ -15,8 +109,14 @@
       fb.init();
     }
 
+    var queryParams = parseQueryParams(global.location);
+    var sanitizeCup = (fb && typeof fb.sanitizeCupCode === 'function')
+      ? fb.sanitizeCupCode
+      : sanitizeCupCodeFallback;
+    var initialCup = sanitizeCup(queryParams.cup);
+
     var state = {
-      screen: 'SPLASH_MATURE', // SPLASH_MATURE, TITLE, RULES, GAMEPLAY, GAME_OVER
+      screen: initialCup ? 'TITLE' : 'SPLASH_MATURE', // SPLASH_MATURE, TITLE, RULES, GAMEPLAY, GAME_OVER
       phase: 'SPLASH',         // PINSETTER_DEPLOY, AIMING_IDLE, BALL_THROWING, POST_THROW_REACTION, PINSETTER_MID_CLEAR, PINSETTER_END_CLEAR, FINALE_OUTRO
       stateTimer: 0,
       phaseTimer: 0,
@@ -41,6 +141,11 @@
       toast: null,
       modal: null,
       sessionScores: [],
+      cupScores: [],
+      cupCode: initialCup,
+      scoreBoardTab: initialCup ? 'cup' : 'global',
+      cupCreateOpen: false,
+      cheatedThisGame: false,
       registeredCurrentGame: false,
       finaleHookTimer: 0,
       finaleChimePlayed: false,
@@ -76,6 +181,39 @@
       }
       if (svgOn) svgOn.hidden = !!state.muted;
       if (svgOff) svgOff.hidden = !state.muted;
+
+      var thumbBtn = document.getElementById('mobile-thumb-btn');
+      var thumbHint = document.getElementById('mobile-thumb-hint');
+      if (thumbBtn) {
+        var btnLabel = 'TAP TO PLAY 🎳';
+        var hintLabel = 'Tap when the yellow center cones light up!';
+        var isWaiting = false;
+        var isCta = false;
+        if (state.screen === 'SPLASH_MATURE') {
+          btnLabel = 'TAP TO CONTINUE 🎳';
+          hintLabel = 'Tap anywhere to jump right in';
+        } else if (state.screen === 'TITLE' || state.screen === 'RULES') {
+          btnLabel = state.cupCode ? ('PLAY #' + state.cupCode + ' CUP 🎳') : 'TAP TO PLAY 🎳';
+          hintLabel = '10 frames • 2 mins • 1999 arcade sound';
+        } else if (state.screen === 'GAMEPLAY') {
+          if (state.phase === 'AIMING_IDLE') {
+            btnLabel = '🎳 TAP HERE TO BOWL';
+            hintLabel = 'Tap when the yellow center cones light up!';
+          } else {
+            btnLabel = state.phase === 'BALL_THROWING' ? '🎳 ROLLING...' : '🎳 SETTING PINS...';
+            hintLabel = 'Watch the elves!';
+            isWaiting = true;
+          }
+        } else if (state.screen === 'GAME_OVER') {
+          btnLabel = state.registeredCurrentGame ? '🏆 VIEW & SHARE STANDINGS' : '🏆 REGISTER & SHARE SCORE';
+          hintLabel = 'Post your score & challenge your group chat';
+          isCta = true;
+        }
+        thumbBtn.textContent = btnLabel;
+        thumbBtn.classList.toggle('is-waiting', isWaiting);
+        thumbBtn.classList.toggle('is-cta', isCta);
+        if (thumbHint) thumbHint.textContent = hintLabel;
+      }
     }
 
     function trackAnalytics(eventName, params) {
@@ -144,6 +282,7 @@
         audio.stopBgm();
       }
       updateUiButtons();
+      syncDomControls();
     }
 
     function skipSplash() {
@@ -173,6 +312,7 @@
         tugDur: shouldTug ? 1.80 : 0,
         retractDur: 0.55
       };
+      syncDomControls();
     }
 
     function enterAimingIdle() {
@@ -220,6 +360,7 @@
           state.idleGagScheduled = true;
         }
       }
+      syncDomControls();
     }
 
     function startNewGame() {
@@ -229,6 +370,7 @@
       state.world = ElfBowl.Entities.createEntityWorld();
       state.gameCount += 1;
       state.registeredCurrentGame = false;
+      state.cheatedThisGame = false;
       state.tooltipDismissed = false;
       state.lastHurtsFrame = -99;
       state.lastHurtsTime = -999;
@@ -339,6 +481,9 @@
       }
 
       var locked = aim.lock(coneOverride);
+      if (state.cheats.strike || state.cheats.split || state.cheats.reindeer || state.cheats.frog || state.cheats.gutter) {
+        state.cheatedThisGame = true;
+      }
       if (state.cheats.reindeer) {
         if (!state.world.reindeer.active || state.world.reindeer.ko) {
           spawnWildlife('reindeer');
@@ -388,16 +533,19 @@
 
       audio.playSfx('sfx_ball_roll');
       triggerHaptic('tap');
+      syncDomControls();
       return true;
     }
 
-    function _renderScoreRows(listEl, scores, highlightId) {
+    function _renderScoreRows(listEl, scores, highlightId, cupCodeForDisplay) {
       if (!listEl) return;
       listEl.innerHTML = '';
       if (!scores || scores.length === 0) {
         var empty = document.createElement('p');
         empty.className = 'score-empty';
-        empty.textContent = 'No high scores recorded yet. Finish a game to post the first score!';
+        empty.textContent = cupCodeForDisplay
+          ? ('No scores in #' + cupCodeForDisplay + ' Cup yet. Finish a game to claim #1!')
+          : 'No high scores recorded yet. Finish a game to post the first score!';
         listEl.appendChild(empty);
         return;
       }
@@ -413,9 +561,15 @@
         rankEl.className = 'score-rank';
         rankEl.textContent = String(i + 1) + '.';
 
+        var displayName = String(item.name || 'Elf Bowler');
+        if (cupCodeForDisplay && fb && typeof fb.stripCupPrefix === 'function') {
+          var stripped = fb.stripCupPrefix(displayName, cupCodeForDisplay);
+          if (stripped.matched) displayName = stripped.displayName;
+        }
+
         var nameEl = document.createElement('span');
         nameEl.className = 'score-name';
-        nameEl.textContent = String(item.name || 'Elf Bowler');
+        nameEl.textContent = displayName;
 
         var strikesEl = document.createElement('span');
         strikesEl.className = 'score-strikes';
@@ -433,6 +587,100 @@
       }
     }
 
+    function getActiveScoresList() {
+      if (state.cupCode && state.scoreBoardTab === 'cup') {
+        return state.cupScores || [];
+      }
+      return state.sessionScores || [];
+    }
+
+    function buildShareStandingsText() {
+      var code = state.cupCode;
+      var useCup = !!(code && state.scoreBoardTab === 'cup');
+      var list = useCup ? (state.cupScores || []) : (state.sessionScores || []);
+      var medals = ['🥇', '🥈', '🥉'];
+      var lines = [];
+      if (useCup) {
+        lines.push('🏆 #' + code + ' HOLIDAY ELF BOWL CUP — LIVE STANDINGS');
+      } else {
+        lines.push('🎳 ELF BOWLING \'99 — TOP SCORES');
+      }
+      var topN = Math.min(5, list.length);
+      for (var i = 0; i < topN; i++) {
+        var row = list[i];
+        var labelName = row.name;
+        if (useCup && fb && typeof fb.stripCupPrefix === 'function') {
+          var s = fb.stripCupPrefix(labelName, code);
+          if (s.matched) labelName = s.displayName;
+        }
+        var prefix = i < medals.length ? (medals[i] + ' ') : '';
+        lines.push(prefix + (i + 1) + '. ' + labelName + ' — ' + row.score + ' (' + (row.strikes || 0) + 'X)');
+      }
+      if (topN === 0) {
+        lines.push('Be the first to claim #1 on the board!');
+      }
+      lines.push('Knock the striking Elf Union back into the workshop (2 mins on phone/desktop):');
+      if (code) {
+        lines.push('👉 Post your score to the #' + code + ' board: ' + SHARE_BASE_URL + '?cup=' + code);
+      } else {
+        lines.push('👉 Play free in your browser: ' + SHARE_BASE_URL);
+      }
+      return lines.join('\n');
+    }
+
+    function refreshModalScores() {
+      var showingCup = !!(state.cupCode && state.scoreBoardTab === 'cup');
+      if (state.modal && state.modal.type === 'scores') {
+        state.modal.loading = true;
+        state.modal.error = null;
+        syncScoreModalDom();
+      }
+      if (!fb) {
+        if (state.modal && state.modal.type === 'scores') {
+          state.modal.loading = false;
+          syncScoreModalDom();
+        }
+        return Promise.resolve([]);
+      }
+      var req = (showingCup && typeof fb.fetchCupScores === 'function')
+        ? fb.fetchCupScores(state.cupCode, 10)
+        : (typeof fb.fetchTopScores === 'function' ? fb.fetchTopScores(10) : Promise.resolve({ scores: [] }));
+      return req.then(function (res) {
+        var fetched = (res && res.scores) || [];
+        if (showingCup) {
+          state.cupScores = fetched;
+        } else {
+          state.sessionScores = fetched;
+        }
+        if (state.modal && state.modal.type === 'scores') {
+          state.modal.loading = false;
+          if (res && res.error) state.modal.error = res.error;
+          syncScoreModalDom();
+        }
+        return fetched;
+      });
+    }
+
+    function setCupCode(rawCode) {
+      var clean = sanitizeCup(rawCode);
+      if (!clean) return null;
+      state.cupCode = clean;
+      state.scoreBoardTab = 'cup';
+      state.cupCreateOpen = false;
+      try {
+        if (global.history && typeof global.history.replaceState === 'function' && global.location) {
+          var proto = String(global.location.protocol || '');
+          if (proto === 'http:' || proto === 'https:') {
+            var base = String(global.location.pathname || '/');
+            global.history.replaceState(null, '', base + '?cup=' + clean);
+          }
+        }
+      } catch (_e) {}
+      syncDomControls();
+      refreshModalScores();
+      return clean;
+    }
+
     function syncScoreModalDom() {
       if (typeof document === 'undefined') return;
       var modalEl = document.getElementById('score-modal');
@@ -444,20 +692,90 @@
       }
       modalEl.hidden = false;
 
+      var showingCup = !!(state.cupCode && state.scoreBoardTab === 'cup');
+
+      var titleEl = document.getElementById('score-modal-title');
+      if (titleEl) {
+        titleEl.textContent = showingCup ? ('#' + state.cupCode + ' GROUP CUP') : 'HIGH SCORES';
+      }
+
       var badgeEl = document.getElementById('score-mode-badge');
       var online = fb && fb.getMode() === 'firebase';
       if (badgeEl) {
-        badgeEl.textContent = online ? 'Global Leaderboard' : 'Local Session';
+        badgeEl.textContent = online
+          ? (showingCup ? ('Live #' + state.cupCode + ' Board') : 'Global Leaderboard')
+          : 'Local Session';
         badgeEl.classList.toggle('is-online', !!online);
+      }
+
+      var tabCupBtn = document.getElementById('btn-tab-cup');
+      var tabGlobalBtn = document.getElementById('btn-tab-global');
+      var cupCreateBtn = document.getElementById('btn-cup-create');
+      var cupCreateBar = document.getElementById('cup-create-bar');
+      if (tabCupBtn) {
+        tabCupBtn.hidden = !state.cupCode;
+        if (state.cupCode) tabCupBtn.textContent = '🏆 #' + state.cupCode + ' CUP';
+        tabCupBtn.classList.toggle('is-active', showingCup);
+      }
+      if (tabGlobalBtn) {
+        tabGlobalBtn.classList.toggle('is-active', !showingCup);
+      }
+      if (cupCreateBtn) {
+        cupCreateBtn.textContent = state.cupCode ? '+ Switch Cup' : '+ Create Group Cup';
+      }
+      if (cupCreateBar) {
+        cupCreateBar.hidden = !state.cupCreateOpen;
       }
 
       var submitBar = document.getElementById('score-submit-bar');
       var yourValEl = document.getElementById('score-your-value');
       var submitBtn = document.getElementById('btn-score-submit');
+      var nameInput = document.getElementById('score-name-input');
       var showSubmit = !!m.canSubmit && !m.registeredThisGame;
       if (submitBar) submitBar.hidden = !showSubmit;
       if (yourValEl) yourValEl.textContent = String(Math.max(0, scorer.getTotalScore())).padStart(3, '0');
       if (submitBtn) submitBtn.disabled = !!m.submitting;
+      if (nameInput) {
+        var maxNameLen = state.cupCode ? Math.max(1, 18 - ('[' + state.cupCode + '] ').length) : 18;
+        nameInput.maxLength = maxNameLen;
+        nameInput.placeholder = state.cupCode
+          ? ('Name for #' + state.cupCode + ' (max ' + maxNameLen + ' chars)...')
+          : 'Enter your name...';
+      }
+
+      var activeScores = getActiveScoresList();
+
+      var shareBar = document.getElementById('score-share-bar');
+      var shareSummary = document.getElementById('score-share-summary');
+      var shareBtn = document.getElementById('btn-cup-share');
+      var showShare = !!m.registeredThisGame || (!!state.cupCode && !showSubmit);
+      if (shareBar) shareBar.hidden = !showShare;
+      if (showShare && shareSummary) {
+        var rankIdx = -1;
+        if (m.highlightId) {
+          for (var ri = 0; ri < activeScores.length; ri++) {
+            if (activeScores[ri].id === m.highlightId) {
+              rankIdx = ri;
+              break;
+            }
+          }
+        }
+        if (m.registeredThisGame && state.cupCode && rankIdx >= 0) {
+          var medal = rankIdx === 0 ? '🥇 ' : (rankIdx === 1 ? '🥈 ' : (rankIdx === 2 ? '🥉 ' : '🏆 '));
+          shareSummary.textContent = medal + 'You\'re #' + (rankIdx + 1) + ' in #' + state.cupCode + ' Cup!';
+        } else if (m.registeredThisGame && state.cupCode) {
+          shareSummary.textContent = '🏆 Score posted to #' + state.cupCode + ' Cup!';
+        } else if (m.registeredThisGame) {
+          shareSummary.textContent = '🎳 Score posted! Share & challenge your group chat:';
+        } else if (state.cupCode) {
+          shareSummary.textContent = '🏆 Invite coworkers or friends to #' + state.cupCode + ' Cup:';
+        }
+      }
+      if (showShare && shareBtn && !m.copiedNotice) {
+        shareBtn.textContent = state.cupCode
+          ? ('📤 Copy #' + state.cupCode + ' Cup Standings & Invite')
+          : '📤 Copy Standings & Invite';
+      }
 
       var statusEl = document.getElementById('score-status');
       if (statusEl) {
@@ -466,20 +784,35 @@
         } else if (m.submitting) {
           statusEl.textContent = 'Posting score...';
         } else if (m.loading) {
-          statusEl.textContent = 'Loading top scores...';
+          statusEl.textContent = showingCup ? ('Loading #' + state.cupCode + ' Cup scores...') : 'Loading top scores...';
+        } else if (m.skippedRemoteCheat) {
+          statusEl.textContent = 'Saved locally (Cheat Mode — play clean for Global Leaderboard!)';
         } else if (m.justSubmitted) {
-          statusEl.textContent = online ? 'Score saved to Global Leaderboard!' : 'Score saved to this session!';
+          statusEl.textContent = online
+            ? (state.cupCode ? ('Score saved to #' + state.cupCode + ' Cup & Global!') : 'Score saved to Global Leaderboard!')
+            : 'Score saved to this session!';
+        } else if (showingCup) {
+          statusEl.textContent = online
+            ? ('#' + state.cupCode + ' Office/Family Cup Standings (Live)')
+            : ('#' + state.cupCode + ' Cup Standings (Local Session)');
         } else {
           statusEl.textContent = online ? 'Top 10 Elf Bowling Scores (Live Firebase)' : 'Offline / Local Session Scores';
         }
       }
 
-      _renderScoreRows(document.getElementById('score-list'), state.sessionScores, m.highlightId);
+      _renderScoreRows(
+        document.getElementById('score-list'),
+        activeScores,
+        m.highlightId,
+        showingCup ? state.cupCode : null
+      );
     }
 
     function closeScoreModal() {
       state.modal = null;
+      state.cupCreateOpen = false;
       syncScoreModalDom();
+      syncDomControls();
       if (canvas && typeof canvas.focus === 'function') {
         canvas.focus();
       }
@@ -487,6 +820,10 @@
 
     function openScoreModal() {
       var canSubmit = state.screen === 'GAME_OVER' && !state.registeredCurrentGame;
+      state.cupCreateOpen = false;
+      if (state.cupCode) {
+        state.scoreBoardTab = 'cup';
+      }
       state.modal = {
         type: 'scores',
         canSubmit: canSubmit,
@@ -494,6 +831,8 @@
         loading: true,
         submitting: false,
         justSubmitted: false,
+        skippedRemoteCheat: false,
+        copiedNotice: false,
         error: null,
         highlightId: null
       };
@@ -502,33 +841,38 @@
 
       if (canSubmit && typeof document !== 'undefined') {
         var nameInput = document.getElementById('score-name-input');
-        if (nameInput && typeof nameInput.focus === 'function') {
-          nameInput.focus();
+        if (nameInput) {
+          if (!nameInput.value) {
+            var savedName = loadSavedPlayerName();
+            if (savedName) {
+              var maxLen = state.cupCode ? Math.max(1, 18 - ('[' + state.cupCode + '] ').length) : 18;
+              nameInput.value = savedName.slice(0, maxLen);
+            }
+          }
+          if (typeof nameInput.focus === 'function') {
+            nameInput.focus();
+          }
         }
       }
 
-      if (fb && typeof fb.fetchTopScores === 'function') {
-        fb.fetchTopScores(10).then(function (res) {
-          state.sessionScores = (res && res.scores) || [];
-          if (state.modal && state.modal.type === 'scores') {
-            state.modal.loading = false;
-            if (res && res.error) state.modal.error = res.error;
-            syncScoreModalDom();
-          }
-        });
-      } else {
-        state.modal.loading = false;
-        syncScoreModalDom();
-      }
+      refreshModalScores();
     }
 
     function registerCurrentScore(playerName) {
       if (state.registeredCurrentGame) return Promise.resolve(null);
       var stats = computeGameStats();
-      var cleanName = fb && typeof fb.sanitizeName === 'function'
-        ? fb.sanitizeName(playerName)
-        : (String(playerName || '').trim().slice(0, 18) || 'Elf Bowler');
+      savePlayerName(playerName);
 
+      var cleanName;
+      if (state.cupCode && fb && typeof fb.formatCupName === 'function') {
+        cleanName = fb.formatCupName(playerName, state.cupCode);
+      } else if (fb && typeof fb.sanitizeName === 'function') {
+        cleanName = fb.sanitizeName(playerName);
+      } else {
+        cleanName = String(playerName || '').trim().slice(0, 18) || 'Elf Bowler';
+      }
+
+      var skipRemote = !!state.cheatedThisGame;
       state.registeredCurrentGame = true;
 
       // Optimistic local update so synchronous tests and instant UI see the entry right away
@@ -552,12 +896,14 @@
         state.modal.submitting = !!fb;
         state.modal.loading = false;
         state.modal.justSubmitted = !fb;
+        state.modal.skippedRemoteCheat = skipRemote;
         state.modal.highlightId = tempEntry.id;
         syncScoreModalDom();
       }
+      syncDomControls();
 
       if (!fb || typeof fb.submitScore !== 'function') {
-        return Promise.resolve({ mode: 'local', entry: tempEntry, scores: state.sessionScores });
+        return Promise.resolve({ mode: 'local', skippedRemoteCheat: skipRemote, entry: tempEntry, scores: state.sessionScores });
       }
 
       // Immediately update sessionScores synchronously via local cache too
@@ -567,21 +913,35 @@
         score: stats.score,
         strikes: stats.strikes,
         spares: stats.spares
-      });
+      }, { skipRemote: skipRemote });
       state.sessionScores = fb.getLocalScores(10);
+      if (state.cupCode && typeof fb.stripCupPrefix === 'function') {
+        state.cupScores = fb.getLocalScores(50).filter(function (row) {
+          return fb.stripCupPrefix(row.name, state.cupCode).matched;
+        }).slice(0, 10);
+      }
 
       return syncSnapshot.then(function (res) {
         if (res && res.scores) {
           state.sessionScores = res.scores;
         }
-        if (state.modal && state.modal.type === 'scores') {
-          state.modal.submitting = false;
-          state.modal.justSubmitted = true;
-          state.modal.highlightId = res && res.entry ? res.entry.id : null;
-          state.modal.error = res && res.error ? res.error : null;
-          syncScoreModalDom();
-        }
-        return res;
+        var postCupRefresh = (state.cupCode && typeof fb.fetchCupScores === 'function')
+          ? fb.fetchCupScores(state.cupCode, 10).then(function (cupRes) {
+              if (cupRes && cupRes.scores) state.cupScores = cupRes.scores;
+            })
+          : Promise.resolve();
+
+        return postCupRefresh.then(function () {
+          if (state.modal && state.modal.type === 'scores') {
+            state.modal.submitting = false;
+            state.modal.justSubmitted = true;
+            state.modal.skippedRemoteCheat = !!(res && res.skippedRemoteCheat);
+            state.modal.highlightId = res && res.entry ? res.entry.id : null;
+            state.modal.error = res && res.error ? res.error : null;
+            syncScoreModalDom();
+          }
+          return res;
+        });
       });
     }
 
@@ -1263,7 +1623,7 @@
             return;
           }
         }
-        if (x >= 520 && x <= 760 && y >= 360 && y <= 394) {
+        if (_hitTestBox(x, y, { x: 520, y: 354, w: 236, h: 44 })) {
           audio.playSfx('sfx_ui_click');
           openScoreModal();
           return;
@@ -1315,7 +1675,7 @@
             break;
           }
         }
-        if (!nextHover && state.screen === 'GAME_OVER' && x >= 520 && x <= 760 && y >= 360 && y <= 394) {
+        if (!nextHover && state.screen === 'GAME_OVER' && _hitTestBox(x, y, { x: 520, y: 354, w: 236, h: 44 })) {
           nextHover = 'register_score';
         }
       }
@@ -1332,7 +1692,9 @@
 
       var activeEl = typeof document !== 'undefined' ? document.activeElement : null;
       var targetEl = e && e.target ? e.target : null;
-      var inTextInput = (targetEl && targetEl.id === 'score-name-input') || (activeEl && activeEl.id === 'score-name-input');
+      var inTextInput =
+        (targetEl && (targetEl.id === 'score-name-input' || targetEl.id === 'cup-code-input')) ||
+        (activeEl && (activeEl.id === 'score-name-input' || activeEl.id === 'cup-code-input'));
       if (state.modal && key === 'escape') {
         closeScoreModal();
         return;
@@ -1358,6 +1720,7 @@
         if (key === 'x') {
           if (e.preventDefault) e.preventDefault();
           state.cheats.strike = !state.cheats.strike;
+          state.cheatedThisGame = true;
           syncDomControls();
           showToast(state.cheats.strike ? 'CHEAT: 300 STRIKE LOCK' : 'CHEAT: Strike Lock OFF', 1.8);
           return;
@@ -1365,12 +1728,14 @@
         if (key === 's') {
           if (e.preventDefault) e.preventDefault();
           state.cheats.split = true;
+          state.cheatedThisGame = true;
           showToast('CHEAT: 7-10 SPLIT ARMED', 1.8);
           return;
         }
         if (key === 'd') {
           if (e.preventDefault) e.preventDefault();
           state.cheats.reindeer = true;
+          state.cheatedThisGame = true;
           if (state.screen === 'GAMEPLAY' && (!state.world.reindeer.active || state.world.reindeer.ko)) {
             spawnWildlife('reindeer');
           }
@@ -1383,6 +1748,7 @@
         if (key === 'f') {
           if (e.preventDefault) e.preventDefault();
           state.cheats.frog = true;
+          state.cheatedThisGame = true;
           if (state.screen === 'GAMEPLAY' && (!state.world.frog.active || state.world.frog.squashed)) {
             spawnWildlife('frog');
             state.world.frog.x = 199;
@@ -1397,6 +1763,7 @@
         if (key === 'g') {
           if (e.preventDefault) e.preventDefault();
           state.cheats.gutter = true;
+          state.cheatedThisGame = true;
           showToast('CHEAT: INSTANT GUTTER', 1.8);
           if (state.screen === 'GAMEPLAY' && state.phase === 'AIMING_IDLE') {
             bowlBall(0);
@@ -1478,11 +1845,50 @@
         });
       }
 
+      var thumbBtn = document.getElementById('mobile-thumb-btn');
+      if (thumbBtn) {
+        var lastThumbTouchMs = 0;
+        var handleThumbAction = function () {
+          audio.unlock();
+          if (state.modal) return;
+          if (state.screen === 'SPLASH_MATURE') {
+            skipSplash();
+          } else if (state.screen === 'TITLE' || state.screen === 'RULES') {
+            audio.playSfx('sfx_ui_click');
+            startNewGame();
+          } else if (state.screen === 'GAMEPLAY') {
+            if (state.phase === 'AIMING_IDLE') {
+              bowlBall();
+            }
+          } else if (state.screen === 'GAME_OVER') {
+            audio.playSfx('sfx_ui_click');
+            openScoreModal();
+          }
+        };
+        thumbBtn.addEventListener('touchstart', function (ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          lastThumbTouchMs = Date.now();
+          handleThumbAction();
+        }, { passive: false });
+        thumbBtn.addEventListener('click', function () {
+          if (Date.now() - lastThumbTouchMs < 450) return;
+          handleThumbAction();
+        });
+      }
+
       var closeBtn = document.getElementById('btn-score-close');
       var doneBtn = document.getElementById('btn-score-done');
       var scoreOverlay = document.getElementById('score-modal');
       var scoreForm = document.getElementById('score-submit-bar');
       var scoreNameInput = document.getElementById('score-name-input');
+      var tabCupBtn = document.getElementById('btn-tab-cup');
+      var tabGlobalBtn = document.getElementById('btn-tab-global');
+      var cupCreateBtn = document.getElementById('btn-cup-create');
+      var cupCreateBar = document.getElementById('cup-create-bar');
+      var cupCodeInput = document.getElementById('cup-code-input');
+      var cupCancelBtn = document.getElementById('btn-cup-cancel');
+      var cupShareBtn = document.getElementById('btn-cup-share');
+
       if (closeBtn) {
         closeBtn.addEventListener('click', function () {
           audio.playSfx('sfx_ui_click');
@@ -1509,6 +1915,73 @@
           audio.playSfx('sfx_ui_click');
           var rawName = scoreNameInput && typeof scoreNameInput.value === 'string' ? scoreNameInput.value : '';
           registerCurrentScore(rawName);
+        });
+      }
+      if (tabCupBtn) {
+        tabCupBtn.addEventListener('click', function () {
+          if (!state.cupCode) return;
+          audio.playSfx('sfx_ui_click');
+          state.scoreBoardTab = 'cup';
+          refreshModalScores();
+        });
+      }
+      if (tabGlobalBtn) {
+        tabGlobalBtn.addEventListener('click', function () {
+          audio.playSfx('sfx_ui_click');
+          state.scoreBoardTab = 'global';
+          refreshModalScores();
+        });
+      }
+      if (cupCreateBtn) {
+        cupCreateBtn.addEventListener('click', function () {
+          audio.playSfx('sfx_ui_click');
+          state.cupCreateOpen = !state.cupCreateOpen;
+          syncScoreModalDom();
+          if (state.cupCreateOpen && cupCodeInput && typeof cupCodeInput.focus === 'function') {
+            cupCodeInput.value = state.cupCode || '';
+            cupCodeInput.focus();
+          }
+        });
+      }
+      if (cupCancelBtn) {
+        cupCancelBtn.addEventListener('click', function () {
+          state.cupCreateOpen = false;
+          syncScoreModalDom();
+        });
+      }
+      if (cupCreateBar) {
+        cupCreateBar.addEventListener('submit', function (ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          audio.playSfx('sfx_ui_click');
+          var rawCode = cupCodeInput && typeof cupCodeInput.value === 'string' ? cupCodeInput.value : '';
+          var created = setCupCode(rawCode);
+          if (!created) {
+            if (state.modal && state.modal.type === 'scores') {
+              state.modal.error = 'Cup code must be 2–5 letters or numbers (e.g. XMAS, ACME).';
+              syncScoreModalDom();
+            }
+          } else {
+            showToast('JOINED #' + created + ' GROUP CUP!', 2.0);
+          }
+        });
+      }
+      if (cupShareBtn) {
+        cupShareBtn.addEventListener('click', function () {
+          audio.playSfx('sfx_ui_click');
+          var text = buildShareStandingsText();
+          copyTextToClipboard(text, function (ok) {
+            if (state.modal && state.modal.type === 'scores') {
+              state.modal.copiedNotice = true;
+              cupShareBtn.textContent = ok ? '✅ Copied Standings & Invite!' : '📋 Standings Ready!';
+              setTimeout(function () {
+                if (state.modal && state.modal.type === 'scores') {
+                  state.modal.copiedNotice = false;
+                  syncScoreModalDom();
+                }
+              }, 2200);
+            }
+            showToast(ok ? 'Copied Standings & Invite!' : 'Share link ready!', 2.0);
+          });
         });
       }
 
@@ -1561,6 +2034,8 @@
         spawnWildlife: spawnWildlife,
         openScoreModal: openScoreModal,
         registerCurrentScore: registerCurrentScore,
+        setCupCode: setCupCode,
+        buildShareStandingsText: buildShareStandingsText,
         getScore: function () { return scorer.getTotalScore(); },
         renderNow: renderNow,
         step: step
@@ -1568,6 +2043,7 @@
     };
   }
 
+  ElfBowl.parseQueryParams = parseQueryParams;
   ElfBowl.createGameEngine = createGameEngine;
 
   // Auto-boot in browser
@@ -1579,6 +2055,8 @@
       engine.bindDomEvents();
       engine.renderNow();
       engine.startLoop();
+      var bootLoader = document.getElementById('boot-loader');
+      if (bootLoader) bootLoader.hidden = true;
       global.__ELF_BOWLING__ = {
         state: engine.state,
         api: engine.api,

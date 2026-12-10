@@ -87,6 +87,14 @@
     { x: 195, y: 162, c: 3 }, { x: 108, y: 152, c: 2 }, { x: 84, y: 84, c: 4 }
   ];
 
+  function isTouchDevice() {
+    try {
+      if ('ontouchstart' in global) return true;
+      if (global.navigator && global.navigator.maxTouchPoints > 0) return true;
+    } catch (_e) {}
+    return false;
+  }
+
   function Renderer() {
     this.images = {};
     this.meta = {};
@@ -213,7 +221,7 @@
 
     ctx.fillStyle = '#555555';
     ctx.font = '12px Arial, sans-serif';
-    ctx.fillText('Click or press any key to skip', 400, 560);
+    ctx.fillText(isTouchDevice() ? 'Tap anywhere to skip' : 'Click or press any key to skip', 400, 560);
   };
 
   Renderer.prototype._drawWinterBackdrop = function (ctx) {
@@ -445,6 +453,33 @@
 
     this._drawElfBowlingLogo(ctx, 440, 122, 490, 142);
 
+    if (state.cupCode) {
+      ctx.save();
+      var rx = 242;
+      var ry = 208;
+      var rw = 316;
+      var rh = 28;
+      var rr = 14;
+      ctx.beginPath();
+      ctx.moveTo(rx + rr, ry);
+      ctx.lineTo(rx + rw - rr, ry);
+      ctx.arc(rx + rw - rr, ry + rr, rr, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(rx + rr, ry + rh);
+      ctx.arc(rx + rr, ry + rr, rr, Math.PI / 2, Math.PI * 1.5);
+      ctx.closePath();
+      ctx.fillStyle = '#152A55';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#FFEE00';
+      ctx.stroke();
+      ctx.fillStyle = '#FFEE00';
+      ctx.font = 'bold 13px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('GROUP CUP ACTIVE: #' + state.cupCode, rx + rw / 2, ry + rh / 2 + 0.5);
+      ctx.restore();
+    }
+
     // Tan Parchment Scroll (x: 185..615, y: 248..495)
     if (!this._drawSprite(ctx, 'ui_scroll', 0, 185, 248, 430, 247, { anchorX: 0, anchorY: 0 })) {
       ctx.save();
@@ -531,9 +566,12 @@
     ctx.fillText(paddedScore, 638, 330);
 
     var regHover = state.hoverButtonId === 'register_score';
-    ctx.fillStyle = regHover ? '#FFEE00' : '#111111';
-    ctx.font = 'bold 13px "Arial Narrow", Arial, sans-serif';
-    ctx.fillText('Click Here to Register Your Score', 638, 376);
+    var regLabel = state.registeredCurrentGame ? 'VIEW LEADERBOARD' : 'REGISTER YOUR SCORE';
+    this._drawPillButton(
+      ctx,
+      { id: 'register_score', x: 520, y: 354, w: 236, h: 44, label: regLabel, fontSize: 14 },
+      regHover
+    );
 
     // Verbatim Bottom Closing Credits
     ctx.shadowColor = '#7FB6FF';
@@ -851,9 +889,15 @@
     ctx.font = 'bold 11px Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('Press the space bar', 199, 399);
-    ctx.fillText('when the slider is', 199, 413);
-    ctx.fillText('here to bowl.', 199, 427);
+    if (isTouchDevice()) {
+      ctx.fillText('Tap anywhere below', 199, 399);
+      ctx.fillText('when the slider is', 199, 413);
+      ctx.fillText('here to bowl.', 199, 427);
+    } else {
+      ctx.fillText('Press the space bar', 199, 399);
+      ctx.fillText('when the slider is', 199, 413);
+      ctx.fillText('here to bowl.', 199, 427);
+    }
 
     // Red downward arrow pointing to (199, 456)
     ctx.fillStyle = '#DD1111';

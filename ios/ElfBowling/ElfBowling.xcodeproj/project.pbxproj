@@ -144,7 +144,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nWEB_SRC=\"${PROJECT_DIR}/../..\"\nDEST=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/WebApp\"\nrm -rf \"$DEST\"\nmkdir -p \"$DEST/src\" \"$DEST/assets\"\ncp \"$WEB_SRC/index.html\" \"$WEB_SRC/styles.css\" \"$DEST/\"\ncp \"$WEB_SRC/src/\"*.js \"$DEST/src/\"\ncp \"$WEB_SRC/assets/graphics_bundle.js\" \"$WEB_SRC/assets/sounds_bundle.js\" \"$DEST/assets/\"\n";
+			shellScript = "set -e\nWEB_SRC=\"${PROJECT_DIR}/../..\"\nDEST=\"${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/WebApp\"\nrm -rf \"$DEST\"\nmkdir -p \"$DEST/src\" \"$DEST/assets\"\ncp \"$WEB_SRC/index.html\" \"$WEB_SRC/styles.css\" \"$DEST/\"\ncp \"$WEB_SRC/src/\"*.js \"$DEST/src/\"\ncp \"$WEB_SRC/assets/graphics_bundle.js\" \"$WEB_SRC/assets/sounds_bundle.js\" \"$DEST/assets/\"\nfor f in \"$WEB_SRC/assets/\"*.png; do if [ -f \"$f\" ]; then cp \"$f\" \"$DEST/assets/\"; fi; done\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

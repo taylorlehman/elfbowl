@@ -3,12 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Elf Bowling</title>
+  <title>Elf Bowling ('99 Holiday Arcade Classic) — Play Free in Browser</title>
+  <meta name="description" content="&quot;Hey, Santa! Who's your daddy?&quot; Knock the striking Elf Toy Makers Union back to work. 10 frames, 2 mins, full 1999 sound effects on phone or desktop." />
+  <meta name="theme-color" content="#152a55" />
+
+  <!-- OpenGraph / iMessage / Slack / Discord Unfurl Card -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://taylorlehman.com/elfbowl/" />
+  <meta property="og:title" content="Elf Bowling ('99 Holiday Arcade Classic) — Play Free in Browser" />
+  <meta property="og:description" content="&quot;Hey, Santa! Who's your daddy?&quot; Knock the striking Elf Toy Makers Union back to work. 10 frames, 2 mins, full 1999 sound effects on phone or desktop." />
+  <meta property="og:image" content="https://taylorlehman.com/elfbowl/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Elf Bowling 1999 Holiday Arcade Classic — Santa bowling at striking Union elves in your browser" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Elf Bowling ('99 Holiday Arcade Classic) — Play Free in Browser" />
+  <meta name="twitter:description" content="&quot;Hey, Santa! Who's your daddy?&quot; Knock the striking Elf Toy Makers Union back to work. 10 frames, 2 mins, full 1999 sound effects on phone or desktop." />
+  <meta name="twitter:image" content="https://taylorlehman.com/elfbowl/assets/og-card.png" />
+
+  <!-- Icons -->
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div id="boot-loader" class="boot-loader" role="status" aria-live="polite" style="position:fixed;inset:0;z-index:50;background:radial-gradient(circle at 50% 38%,#1d3a73 0%,#0b152c 72%,#000 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;text-align:center;padding:24px;">
+    <div class="boot-loader-ball" aria-hidden="true">🎳</div>
+    <div class="boot-loader-title">ELF BOWLING '99</div>
+    <div class="boot-loader-sub">Polishing Santa's 16-lb Ball...</div>
+    <div class="boot-loader-track" aria-hidden="true"><div class="boot-loader-bar"></div></div>
+  </div>
+
   <main id="game-viewport">
     <canvas id="game-canvas" width="800" height="600" tabindex="0" aria-label="Elf Bowling 800 by 600 game canvas"></canvas>
+    <div id="mobile-thumb-dock" class="mobile-thumb-dock">
+      <button id="mobile-thumb-btn" type="button" class="mobile-thumb-btn" aria-label="Tap to play or bowl">TAP TO PLAY 🎳</button>
+      <p id="mobile-thumb-hint" class="mobile-thumb-hint">Tap when the yellow center cones light up!</p>
+    </div>
   </main>
 
   <button id="btn-mute" type="button" class="mute-icon-btn" aria-label="Mute audio" aria-pressed="false" title="Mute / Unmute Audio (M)">
@@ -34,6 +67,18 @@
         <button id="btn-score-close" type="button" class="score-x-btn" aria-label="Close high scores">&times;</button>
       </header>
 
+      <div id="cup-filter-tabs" class="cup-filter-tabs">
+        <button id="btn-tab-cup" type="button" class="cup-tab-btn" hidden>🏆 #CUP</button>
+        <button id="btn-tab-global" type="button" class="cup-tab-btn is-active">🌎 GLOBAL</button>
+        <button id="btn-cup-create" type="button" class="cup-create-pill">+ Create Group Cup</button>
+      </div>
+
+      <form id="cup-create-bar" class="cup-create-bar" hidden>
+        <input id="cup-code-input" type="text" maxlength="5" autocomplete="off" spellcheck="false" placeholder="2-5 char code (e.g. XMAS, ACME)" aria-label="Group Cup code" />
+        <button id="btn-cup-join" type="submit" class="cup-join-btn">JOIN CUP</button>
+        <button id="btn-cup-cancel" type="button" class="cup-cancel-btn" aria-label="Cancel creating cup">&times;</button>
+      </form>
+
       <form id="score-submit-bar" class="score-submit-bar" hidden>
         <div class="score-your-readout">
           <span class="score-your-label">YOUR SCORE</span>
@@ -45,6 +90,11 @@
         </div>
       </form>
 
+      <div id="score-share-bar" class="score-share-bar" hidden>
+        <p id="score-share-summary" class="score-share-summary">Share standings with your crew!</p>
+        <button id="btn-cup-share" type="button" class="score-share-btn">📤 Copy Cup Standings &amp; Invite</button>
+      </div>
+
       <p id="score-status" class="score-status">Loading top scores...</p>
 
       <div id="score-list" class="score-list" aria-live="polite"></div>
@@ -55,17 +105,19 @@
     </div>
   </section>
 
-  <!-- Pre-bundled offline-safe assets (file:// compatible, zero CORS) -->
-  <script src="assets/graphics_bundle.js"></script>
-  <script src="assets/sounds_bundle.js"></script>
+  <!-- Pre-bundled offline-safe graphics (defer unblocks <50ms #boot-loader paint) -->
+  <script defer src="assets/graphics_bundle.js"></script>
 
   <!-- Modular Engine -->
-  <script src="src/audio.js"></script>
-  <script src="src/scoring.js"></script>
-  <script src="src/physics.js"></script>
-  <script src="src/entities.js"></script>
-  <script src="src/renderer.js"></script>
-  <script src="src/firebase.js"></script>
-  <script src="src/game.js"></script>
+  <script defer src="src/audio.js"></script>
+  <script defer src="src/scoring.js"></script>
+  <script defer src="src/physics.js"></script>
+  <script defer src="src/entities.js"></script>
+  <script defer src="src/renderer.js"></script>
+  <script defer src="src/firebase.js"></script>
+  <script defer src="src/game.js"></script>
+
+  <!-- Non-blocking audio bundle: streams in parallel & hydrates via AudioEngine.refreshSounds() -->
+  <script async src="assets/sounds_bundle.js"></script>
 </body>
 </html>
